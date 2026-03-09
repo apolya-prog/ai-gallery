@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>我的相册</title>
+    
+    <!-- PWA 核心 Meta 标签 -->
+    <meta name="theme-color" content="#ffffff">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="我的相册">
+    
+    <!-- 关联 PWA Manifest 清单 -->
+    <link rel="manifest" href="manifest.json">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .photo-card:hover .photo-overlay { opacity: 1; }
+        .loader { border: 3px solid #f3f3f3; border-top: 3px solid #3b82f6; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-white text-gray-800 font-sans h-screen flex overflow-hidden select-none">
+
+    <!-- 左侧导航栏 -->
+    <aside class="w-64 h-full border-r border-gray-200 flex flex-col py-4 hidden md:flex shrink-0">
+        <div class="px-6 mb-6 flex items-center gap-2 cursor-pointer">
+            <i class="ph-fill ph-google-photos text-blue-500 text-3xl"></i>
+            <span class="text-xl font-medium text-gray-600">相册</span>
+        </div>
+
+        <nav class="flex-1 px-3 space-y-1 overflow-y-auto no-scrollbar text-sm font-medium text-gray-600">
+            <a href="#" class="flex items-center gap-4 px-4 py-3 bg-blue-50 text-blue-600 rounded-full">
+                <i class="ph-fill ph-image text-xl"></i> 照片
+            </a>
+            <a href="#" class="flex items-center gap-4 px-4 py-3 hover:bg-gray-100 rounded-full transition-colors">
+                <i class="ph ph-magnifying-glass text-xl"></i> 探索
+            </a>
+            <a href="#" class="flex items-center gap-4 px-4 py-3 hover:bg-gray-100 rounded-full transition-colors">
+                <i class="ph ph-users text-xl"></i> 共享
+            </a>
+            
+            <div class="pt-4 pb-2 px-4 text-xs font-bold text-gray-400">图库</div>
+            <a href="#" class="flex items-center gap-4 px-4 py-3 hover:bg-gray-100 rounded-full transition-colors">
+                <i class="ph ph-books text-xl"></i> 图库
+            </a>
+            <a href="#" class="flex items-center gap-4 px-4 py-3 hover:bg-gray-100 rounded-full transition-colors">
+                <i class="ph ph-archive text-xl"></i> 归档
+            </a>
+            <a href="#" class="flex items-center gap-4 px-4 py-3 hover:bg-gray-100 rounded-full transition-colors">
+                <i class="ph ph-trash text-xl"></i> 废纸篓
+            </a>
+        </nav>
+    </aside>
+
+    <!-- 右侧主内容区 -->
+    <main class="flex-1 h-full flex flex-col relative">
+        
+        <!-- 顶部控制栏 -->
+        <header class="h-16 flex items-center justify-between px-4 md:px-6 shrink-0 gap-4">
+            <button class="md:hidden p-2 text-gray-600 rounded-full hover:bg-gray-100">
+                <i class="ph ph-list text-2xl"></i>
+            </button>
+
+            <!-- 搜索框 -->
+            <div class="flex-1 max-w-3xl">
+                <div class="relative flex items-center w-full h-12 rounded-full bg-gray-100 hover:bg-white hover:shadow-md border border-transparent hover:border-gray-200 transition-all focus-within:bg-white focus-within:shadow-md focus-within:border-gray-200 px-4">
+                    <i class="ph ph-magnifying-glass text-gray-500 text-xl mr-3"></i>
+                    <input type="text" placeholder="搜索照片..." class="w-full bg-transparent outline-none text-base text-gray-700 placeholder-gray-500">
+                </div>
+            </div>
+
+            <!-- 右侧操作区 -->
+            <div class="flex items-center gap-2 md:gap-4 shrink-0">
+                <button id="pwa-install-btn" class="hidden md:flex items-center gap-2 px-4 py-2 text-sm font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-full transition-colors border border-blue-200">
+                    <i class="ph-bold ph-download-simple text-lg"></i> 安装 App
+                </button>
+
+                <button onclick="selectNewFolder()" class="hidden md:flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-full transition-colors">
+                    <i class="ph ph-folder-open text-lg"></i> 打开图库
+                </button>
+
+                <button class="p-2 text-gray-600 rounded-full hover:bg-gray-100 transition-colors">
+                    <i class="ph ph-question text-xl"></i>
+                </button>
+                <button class="p-2 text-gray-600 rounded-full hover:bg-gray-100 transition-colors">
+                    <i class="ph ph-gear text-xl"></i>
+                </button>
+                <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-green-400 to-blue-500 text-white flex items-center justify-center font-bold text-sm cursor-pointer ml-2">
+                    Me
+                </div>
+            </div>
+        </header>
+
+        <!-- 照片内容流 -->
+        <div class="flex-1 overflow-y-auto no-scrollbar pb-20">
+            <div class="max-w-screen-2xl mx-auto px-4 md:px-6 lg:px-8 py-6">
+                
+                <!-- 精选回忆区 -->
+                <div id="memories-section" class="flex gap-4 overflow-x-auto no-scrollbar pb-6 hidden snap-x"></div>
+
+                <!-- 动态空状态提示区域 -->
+                <div id="empty-state" class="flex flex-col items-center justify-center mt-32 text-center">
+                    <div class="loader mx-auto border-4 border-gray-200 border-t-blue-500 rounded-full w-10 h-10 animate-spin mb-4"></div>
+                    <p class="text-gray-500">正在检查图库缓存...</p>
+                </div>
+
+                <!-- 照片时间线展示区 -->
+                <div id="timeline-section" class="space-y-8"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 单图浏览模式 -->
+    <div id="lightbox" class="fixed inset-0 z-50 bg-black/95 hidden flex flex-col opacity-0 transition-opacity duration-300">
+        <!-- 顶部操作栏 -->
+        <div class="flex items-center justify-between p-4 absolute top-0 left-0 right-0 z-20 bg-gradient-to-b from-black/60 to-transparent pointer-events-none">
+            <div class="flex items-center gap-4 pointer-events-auto">
+                <button onclick="closeLightbox()" class="p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-full transition-colors">
+                    <i class="ph-bold ph-arrow-left text-2xl"></i>
+                </button>
+            </div>
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <button class="p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-full transition-colors">
+                    <i class="ph ph-dots-three-vertical text-xl"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- 居中图片及左右切换区 -->
+        <div class="flex-1 flex items-center justify-between p-4 overflow-hidden relative" onclick="closeLightbox()">
+            <button id="lightbox-prev" onclick="showPrevPhoto(event)" class="absolute left-2 md:left-6 z-20 p-2 md:p-4 text-white/50 hover:text-white hover:bg-white/10 rounded-full transition-all" title="上一张">
+                <i class="ph-bold ph-caret-left text-3xl md:text-5xl"></i>
+            </button>
+            
+            <img id="lightbox-img" src="" class="max-w-full max-h-full object-contain cursor-grab mx-auto z-10" style="touch-action: none; will-change: transform;" draggable="false" />
+            
+            <button id="lightbox-next" onclick="showNextPhoto(event)" class="absolute right-2 md:right-6 z-20 p-2 md:p-4 text-white/50 hover:text-white hover:bg-white/10 rounded-full transition-all" title="下一张">
+                <i class="ph-bold ph-caret-right text-3xl md:text-5xl"></i>
+            </button>
+        </div>
+
+        <!-- 底部菜单操作栏 -->
+        <div class="flex justify-center gap-12 p-6 pb-12 bg-black shrink-0 z-20">
+            <button onclick="shareLightboxPhoto(event)" class="flex flex-col items-center gap-2 group">
+                <div class="w-14 h-14 rounded-full bg-gray-800 flex items-center justify-center text-gray-300 group-hover:bg-gray-700 transition-colors">
+                    <i class="ph ph-share-network text-2xl"></i>
+                </div>
+                <span class="text-[11px] text-gray-400 font-medium tracking-wide">分享</span>
+            </button>
+
+            <button onclick="openAILightbox(event)" class="flex flex-col items-center gap-2 group">
+                <div class="w-14 h-14 rounded-full bg-gray-800 flex items-center justify-center text-blue-400 group-hover:bg-gray-700 transition-colors shadow-[0_0_15px_rgba(59,130,246,0.15)]">
+                    <i class="ph-fill ph-sparkle text-2xl"></i>
+                </div>
+                <span class="text-[11px] text-blue-400 font-medium tracking-wide">AI 编辑</span>
+            </button>
+
+            <button onclick="deleteLightboxPhoto(event)" class="flex flex-col items-center gap-2 group">
+                <div class="w-14 h-14 rounded-full bg-gray-800 flex items-center justify-center text-gray-400 group-hover:bg-gray-700 transition-colors">
+                    <i class="ph ph-trash text-2xl"></i>
+                </div>
+                <span class="text-[11px] text-gray-400 font-medium tracking-wide">删除</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 核心业务逻辑 -->
+    <script>
+        // ==========================================
+        // PWA 核心注册与安装逻辑
+        // ==========================================
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                    .then(reg => console.log('✅ PWA 注册成功'))
+                    .catch(err => console.log('❌ PWA 注册失败', err));
+                
+                checkSavedFolder();
+            });
+        } else {
+            window.addEventListener('load', checkSavedFolder);
+        }
+
+        let deferredPrompt;
+        const installBtn = document.getElementById('pwa-install-btn');
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            installBtn.classList.remove('hidden');
+        });
+        installBtn.addEventListener('click', async () => {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                if (outcome === 'accepted') installBtn.classList.add('hidden');
+                deferredPrompt = null;
+            }
+        });
+
+
+        // ==========================================
+        // IndexedDB: 本地持久化存储文件夹句柄
+        // ==========================================
+        const idb = {
+            db: null,
+            async init() {
+                if (this.db) return this.db;
+                return new Promise((resolve, reject) => {
+                    const req = indexedDB.open('PhotoGalleryDB', 1);
+                    req.onupgradeneeded = e => e.target.result.createObjectStore('settings');
+                    req.onsuccess = e => { this.db = e.target.result; resolve(this.db); };
+                    req.onerror = e => reject(e.target.error);
+                });
+            },
+            async get(key) {
+                const db = await this.init();
+                return new Promise((resolve, reject) => {
+                    const req = db.transaction('settings', 'readonly').objectStore('settings').get(key);
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => reject(req.error);
+                });
+            },
+            async set(key, val) {
+                const db = await this.init();
+                return new Promise((resolve, reject) => {
+                    const req = db.transaction('settings', 'readwrite').objectStore('settings').put(val, key);
+                    req.onsuccess = () => resolve();
+                    req.onerror = () => reject(req.error);
+                });
+            }
+        };
+
+        // ==========================================
+        // 核心：基于 File System Access API 的文件读取
+        // ==========================================
+        let allPhotos = [];
+        let currentPhotoIndex = -1;
+
+        // 【自动加载核心优化逻辑】
+        async function checkSavedFolder() {
+            try {
+                const handle = await idb.get('savedFolderHandle');
+                const emptyState = document.getElementById('empty-state');
+                
+                if (handle) {
+                    // 先静默探测一次权限，看看 PWA 环境是否自动保留了访问权
+                    const permission = await handle.queryPermission({ mode: 'read' });
+                    
+                    if (permission === 'granted') {
+                        // 【0点击秒开！】如果已经有权限，直接开始全自动加载照片，无需用户干预
+                        await processDirectoryHandle(handle);
+                        return;
+                    }
+
+                    // 如果没有静默权限，展示友好的 1点击 授权界面
+                    emptyState.innerHTML = `
+                        <i class="ph-duotone ph-folder-lock text-6xl text-blue-400 mb-4"></i>
+                        <h2 class="text-xl font-medium text-gray-700 mb-2">欢迎回来！</h2>
+                        <p class="text-gray-500 mb-6 text-sm">出于安全保护，浏览器需要您点击一次以恢复读取图库：<br/><b class="text-gray-800 text-base mt-2 inline-block">${handle.name}</b></p>
+                        <div class="flex flex-col sm:flex-row gap-4 items-center justify-center">
+                            <button onclick="restoreFolder()" class="px-8 py-3 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-full font-medium transition-colors shadow-md flex items-center gap-2 transform hover:scale-105">
+                                <i class="ph-bold ph-images text-lg"></i> 点击加载照片
+                            </button>
+                            <button onclick="selectNewFolder()" class="px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-full font-medium transition-colors flex items-center gap-2">
+                                <i class="ph-bold ph-arrows-clockwise text-lg"></i> 更换图库
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    showDefaultEmptyState();
+                }
+            } catch (err) {
+                console.error("读取数据库失败", err);
+                showDefaultEmptyState();
+            }
+        }
+
+        function showDefaultEmptyState() {
+            document.getElementById('empty-state').innerHTML = `
+                <i class="ph-duotone ph-images text-6xl text-gray-300 mb-4"></i>
+                <h2 class="text-xl font-medium text-gray-700 mb-2">相册空空如也</h2>
+                <p class="text-gray-500 mb-6 text-sm">选择一个本地文件夹，立即加载你的照片流</p>
+                <button onclick="selectNewFolder()" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-full font-medium transition-colors shadow-sm flex items-center gap-2">
+                    <i class="ph-bold ph-folder-open text-lg"></i> 选择本地照片夹
+                </button>
+            `;
+        }
+
+        async function selectNewFolder() {
+            try {
+                if (!window.showDirectoryPicker) {
+                    alert("您的浏览器不支持现代的文件系统 API，请使用最新版 Chrome 或 Edge。");
+                    return;
+                }
+                const handle = await window.showDirectoryPicker({ mode: 'read' });
+                await idb.set('savedFolderHandle', handle);
+                await processDirectoryHandle(handle);
+            } catch (err) {
+                console.log('用户取消了文件夹选择', err);
+            }
+        }
+
+        async function restoreFolder() {
+            const handle = await idb.get('savedFolderHandle');
+            if (!handle) return;
+            
+            try {
+                // 触发真正的用户授权弹窗
+                if (await handle.requestPermission({ mode: 'read' }) === 'granted') {
+                    await processDirectoryHandle(handle);
+                }
+            } catch (err) {
+                console.error(err);
+                alert('授权被拒绝或文件夹已移动。请重新选择文件夹。');
+                await idb.set('savedFolderHandle', null);
+                showDefaultEmptyState();
+            }
+        }
+
+        async function* getFilesRecursively(entry) {
+            if (entry.kind === 'file') {
+                const file = await entry.getFile();
+                if (file && file.type.startsWith('image/')) {
+                    yield file;
+                }
+            } else if (entry.kind === 'directory') {
+                for await (const handle of entry.values()) {
+                    yield* getFilesRecursively(handle);
+                }
+            }
+        }
+
+        async function processDirectoryHandle(directoryHandle) {
+            const emptyState = document.getElementById('empty-state');
+            emptyState.innerHTML = `<div class="loader mx-auto border-4 border-gray-200 border-t-blue-500 rounded-full w-10 h-10 animate-spin mb-4"></div><p class="text-gray-500">正在极速扫描图库及子文件夹...</p>`;
+            
+            allPhotos = [];
+            
+            try {
+                for await (const file of getFilesRecursively(directoryHandle)) {
+                    const url = URL.createObjectURL(file);
+                    const date = new Date(file.lastModified);
+                    allPhotos.push({
+                        id: Math.random().toString(36).substr(2, 9),
+                        file: file,
+                        url: url,
+                        timestamp: date.getTime(),
+                        dateString: formatGooglePhotosDate(date)
+                    });
+                }
+                
+                if (allPhotos.length === 0) {
+                    alert("选中的图库中没有找到图片文件！");
+                    showDefaultEmptyState();
+                    return;
+                }
+
+                allPhotos.sort((a, b) => b.timestamp - a.timestamp);
+                document.getElementById('empty-state').style.display = 'none';
+                renderMemories();
+                renderTimeline();
+            } catch (err) {
+                console.error(err);
+                alert("读取文件出错，可能是权限丢失或文件被占用。");
+                showDefaultEmptyState();
+            }
+        }
+
+        // ==========================================
+        // 渲染与 UI 逻辑
+        // ==========================================
+        function formatGooglePhotosDate(date) {
+            const now = new Date();
+            const isSameYear = now.getFullYear() === date.getFullYear();
+            const month = date.getMonth() + 1;
+            const day = date.getDate();
+            const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+            const dayOfWeek = days[date.getDay()];
+            return isSameYear ? `${month}月${day}日 ${dayOfWeek}` : `${date.getFullYear()}年${month}月${day}日 ${dayOfWeek}`;
+        }
+
+        function renderMemories() {
+            const memoriesSection = document.getElementById('memories-section');
+            if (allPhotos.length === 0) return;
+            
+            memoriesSection.classList.remove('hidden');
+            memoriesSection.innerHTML = '';
+
+            const shuffled = [...allPhotos].sort(() => 0.5 - Math.random());
+            const selected = shuffled.slice(0, Math.min(5, allPhotos.length));
+            const labels = ["1 年前", "近期精选", "美好回忆", "3 年前", "宠物时光"];
+
+            selected.forEach((photo, index) => {
+                const card = document.createElement('div');
+                card.className = "relative w-36 h-48 md:w-48 md:h-64 rounded-2xl overflow-hidden shrink-0 cursor-pointer snap-start shadow-sm hover:shadow-md transition-shadow";
+                card.onclick = () => openLightbox(photo.id); 
+                card.innerHTML = `
+                    <img src="${photo.url}" class="w-full h-full object-cover" loading="lazy">
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
+                    <div class="absolute bottom-4 left-4 text-white font-medium text-sm md:text-base drop-shadow-md">${labels[index % labels.length]}</div>
+                `;
+                memoriesSection.appendChild(card);
+            });
+        }
+
+        function renderTimeline() {
+            const timelineSection = document.getElementById('timeline-section');
+            timelineSection.innerHTML = '';
+
+            const groups = {};
+            allPhotos.forEach(photo => {
+                if (!groups[photo.dateString]) groups[photo.dateString] = [];
+                groups[photo.dateString].push(photo);
+            });
+
+            for (const [dateString, photosInGroup] of Object.entries(groups)) {
+                const groupDiv = document.createElement('div');
+                const header = document.createElement('div');
+                header.className = "mb-3 flex items-center justify-between";
+                header.innerHTML = `
+                    <div>
+                        <h3 class="text-sm font-medium text-gray-800">${dateString}</h3>
+                        <p class="text-xs text-gray-500 mt-0.5">本地图库</p>
+                    </div>
+                    <button class="w-6 h-6 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-500">
+                        <i class="ph-bold ph-check-circle text-lg"></i>
+                    </button>
+                `;
+                groupDiv.appendChild(header);
+
+                const grid = document.createElement('div');
+                grid.className = "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-1";
+                
+                photosInGroup.forEach(photo => {
+                const imgContainer = document.createElement('div');
+                imgContainer.className = "photo-card aspect-square relative cursor-pointer bg-gray-100 overflow-hidden";
+                imgContainer.onclick = () => openLightbox(photo.id); 
+                imgContainer.innerHTML = `
+                        <img src="${photo.url}" class="w-full h-full object-cover transition-transform duration-300" loading="lazy">
+                        <div class="photo-overlay absolute inset-0 bg-black/10 opacity-0 transition-opacity flex justify-between p-2">
+                            <button class="w-5 h-5 rounded-full border-2 border-white/70 hover:border-white hover:bg-white/20 transition-colors" onclick="event.stopPropagation()"></button>
+                        </div>
+                    `;
+                    grid.appendChild(imgContainer);
+                });
+
+                groupDiv.appendChild(grid);
+                timelineSection.appendChild(groupDiv);
+            }
+        }
+
+        // ==========================================
+        // 终极单图浏览引擎 (支持双指缩放与拖拽)
+        // ==========================================
+        const lightbox = document.getElementById('lightbox');
+        const lightboxImg = document.getElementById('lightbox-img');
+        const btnPrev = document.getElementById('lightbox-prev');
+        const btnNext = document.getElementById('lightbox-next');
+        let isAnimating = false, currentScale = 1, panX = 0, panY = 0;
+
+        function openLightbox(id) {
+            currentPhotoIndex = allPhotos.findIndex(p => p.id === id);
+            if (currentPhotoIndex === -1) return;
+            updateLightboxView('none'); 
+            lightbox.classList.remove('hidden');
+            setTimeout(() => lightbox.classList.remove('opacity-0'), 10);
+        }
+
+        function updateLightboxView(direction = 'none') {
+            const photo = allPhotos[currentPhotoIndex];
+            currentScale = 1; panX = 0; panY = 0; pointers = [];
+            
+            if (direction === 'next') {
+                lightboxImg.style.transition = 'none';
+                lightboxImg.style.transform = `translate(${window.innerWidth}px, 0px) scale(1)`;
+            } else if (direction === 'prev') {
+                lightboxImg.style.transition = 'none';
+                lightboxImg.style.transform = `translate(${-window.innerWidth}px, 0px) scale(1)`;
+            } else {
+                lightboxImg.style.transition = 'none';
+                lightboxImg.style.transform = 'translate(0px, 0px) scale(1)';
+            }
+
+            void lightboxImg.offsetWidth; 
+            lightboxImg.src = photo.url;
+            
+            if (direction !== 'none') {
+                lightboxImg.style.transition = 'transform 0.25s cubic-bezier(0.25, 1, 0.5, 1)';
+                lightboxImg.style.transform = 'translate(0px, 0px) scale(1)';
+            }
+
+            btnPrev.style.visibility = currentPhotoIndex > 0 ? 'visible' : 'hidden';
+            btnNext.style.visibility = currentPhotoIndex < allPhotos.length - 1 ? 'visible' : 'hidden';
+        }
+
+        function goToPhoto(newIndex, direction) {
+            currentPhotoIndex = newIndex;
+            updateLightboxView(direction);
+        }
+
+        window.showPrevPhoto = function(e) {
+            if(e) e.stopPropagation(); 
+            if (currentPhotoIndex > 0 && !isAnimating) {
+                isAnimating = true;
+                lightboxImg.style.transition = 'transform 0.2s cubic-bezier(0.25, 1, 0.5, 1)';
+                lightboxImg.style.transform = `translate(${window.innerWidth}px, ${panY}px) scale(${currentScale})`;
+                setTimeout(() => { goToPhoto(currentPhotoIndex - 1, 'prev'); setTimeout(() => isAnimating = false, 260); }, 200);
+            }
+        };
+
+        window.showNextPhoto = function(e) {
+            if(e) e.stopPropagation(); 
+            if (currentPhotoIndex < allPhotos.length - 1 && !isAnimating) {
+                isAnimating = true;
+                lightboxImg.style.transition = 'transform 0.2s cubic-bezier(0.25, 1, 0.5, 1)';
+                lightboxImg.style.transform = `translate(${-window.innerWidth}px, ${panY}px) scale(${currentScale})`;
+                setTimeout(() => { goToPhoto(currentPhotoIndex + 1, 'next'); setTimeout(() => isAnimating = false, 260); }, 200);
+            }
+        };
+
+        function closeLightbox() {
+            lightbox.classList.add('opacity-0');
+            setTimeout(() => {
+                lightbox.classList.add('hidden');
+                lightboxImg.src = '';
+                currentPhotoIndex = -1;
+                lightboxImg.style.transform = 'translate(0px, 0px) scale(1)';
+            }, 300);
+        }
+
+        window.shareLightboxPhoto = async function(e) {
+            e.stopPropagation();
+            if (currentPhotoIndex === -1) return;
+            const photo = allPhotos[currentPhotoIndex];
+            try {
+                if (navigator.share && navigator.canShare) {
+                    const shareData = { files: [photo.file], title: '分享照片', text: '分享了一张照片！' };
+                    if (navigator.canShare(shareData)) { await navigator.share(shareData); } 
+                    else { await navigator.share({ title: '分享', text: '看看这张照片' }); }
+                } else { alert("您的浏览器不支持原生分享。"); }
+            } catch (err) { if (err.name !== 'AbortError') console.error("分享失败:", err); }
+        };
+
+        window.openAILightbox = function(e) {
+            e.stopPropagation();
+            alert("✨ AI 编辑功能入口准备就绪！");
+        };
+
+        window.deleteLightboxPhoto = function(e) {
+            e.stopPropagation();
+            if (currentPhotoIndex === -1) return;
+            if (confirm("确定要删除这张照片吗？(仅从当前展示中移除)")) {
+                allPhotos.splice(currentPhotoIndex, 1);
+                renderMemories();
+                renderTimeline();
+                if (allPhotos.length === 0) {
+                    closeLightbox();
+                    showDefaultEmptyState();
+                } else {
+                    if (currentPhotoIndex >= allPhotos.length) currentPhotoIndex = allPhotos.length - 1;
+                    updateLightboxView('none');
+                }
+            }
+        };
+
+        // --- 手势引擎 ---
+        let pointers = [], startX = 0, startY = 0, lastX = 0, lastY = 0, isSwiping = false; 
+        const SWIPE_THRESHOLD = 60;
+        let initialPinchDist = 0, initialScaleAtPinch = 1, initialPanXAtPinch = 0, initialPanYAtPinch = 0, initialPinchCenter = { x: 0, y: 0 };
+        
+        function getDistance(p1, p2) { return Math.hypot(p1.clientX - p2.clientX, p1.clientY - p2.clientY); }
+        function getCenter(p1, p2) { return { x: (p1.clientX + p2.clientX) / 2, y: (p1.clientY + p2.clientY) / 2 }; }
+
+        lightboxImg.addEventListener('dragstart', (e) => e.preventDefault());
+
+        let lastTapTime = 0;
+        lightboxImg.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const now = Date.now();
+            if (now - lastTapTime < 300) {
+                if (currentScale > 1.05) { currentScale = 1; panX = 0; panY = 0; } 
+                else { currentScale = 2.5; panX = (window.innerWidth / 2 - e.clientX) * 1.5; panY = (window.innerHeight / 2 - e.clientY) * 1.5; }
+                lightboxImg.style.transition = 'transform 0.3s cubic-bezier(0.25, 1, 0.5, 1)';
+                lightboxImg.style.transform = `translate(${panX}px, ${panY}px) scale(${currentScale})`;
+            }
+            lastTapTime = now;
+        });
+
+        lightboxImg.addEventListener('pointerdown', (e) => {
+            if (isAnimating) return;
+            e.preventDefault(); 
+            const index = pointers.findIndex(p => p.pointerId === e.pointerId);
+            if (index !== -1) pointers[index] = e; else pointers.push(e);
+            lightboxImg.setPointerCapture(e.pointerId);
+            lightboxImg.style.transition = 'none'; 
+            lightboxImg.style.cursor = currentScale > 1 ? 'grabbing' : 'grab';
+
+            if (pointers.length === 1) {
+                startX = e.clientX; startY = e.clientY; lastX = e.clientX; lastY = e.clientY;
+                isSwiping = (currentScale <= 1.05);
+            } else if (pointers.length === 2) {
+                isSwiping = false; 
+                initialPinchDist = getDistance(pointers[0], pointers[1]); initialScaleAtPinch = currentScale;
+                initialPanXAtPinch = panX; initialPanYAtPinch = panY; initialPinchCenter = getCenter(pointers[0], pointers[1]);
+            }
+        });
+
+        lightboxImg.addEventListener('pointermove', (e) => {
+            if (isAnimating || pointers.length === 0) return;
+            const index = pointers.findIndex(p => p.pointerId === e.pointerId);
+            if (index !== -1) pointers[index] = e;
+
+            if (pointers.length === 1) {
+                if (isSwiping) {
+                    let deltaX = e.clientX - startX;
+                    if ((currentPhotoIndex === 0 && deltaX > 0) || (currentPhotoIndex === allPhotos.length - 1 && deltaX < 0)) deltaX *= 0.25; 
+                    panX = deltaX;
+                } else {
+                    panX += e.clientX - lastX; panY += e.clientY - lastY; lastX = e.clientX; lastY = e.clientY;
+                }
+            } else if (pointers.length === 2) {
+                let currentScaleRaw = initialScaleAtPinch * (getDistance(pointers[0], pointers[1]) / initialPinchDist);
+                currentScale = Math.max(0.5, Math.min(currentScaleRaw, 10));
+                const ratio = currentScale / initialScaleAtPinch, cx = window.innerWidth / 2, cy = window.innerHeight / 2;
+                panX = getCenter(pointers[0], pointers[1]).x - cx - (initialPinchCenter.x - cx - initialPanXAtPinch) * ratio;
+                panY = getCenter(pointers[0], pointers[1]).y - cy - (initialPinchCenter.y - cy - initialPanYAtPinch) * ratio;
+            }
+            lightboxImg.style.transform = `translate(${panX}px, ${panY}px) scale(${currentScale})`;
+        });
+
+        const handlePointerUp = (e) => {
+            pointers = pointers.filter(p => p.pointerId !== e.pointerId);
+            if (pointers.length === 1) { lastX = pointers[0].clientX; lastY = pointers[0].clientY; }
+            if (pointers.length === 0) {
+                lightboxImg.style.cursor = 'grab';
+                if (currentScale < 1.05) {
+                    let wasSwiping = isSwiping; isSwiping = false;
+                    if (wasSwiping && Math.abs(panX) > SWIPE_THRESHOLD) {
+                        if (panX > 0 && currentPhotoIndex > 0) {
+                            isAnimating = true; lightboxImg.style.transition = 'transform 0.2s cubic-bezier(0.25, 1, 0.5, 1)';
+                            lightboxImg.style.transform = `translate(${window.innerWidth}px, 0px) scale(1)`;
+                            setTimeout(() => { goToPhoto(currentPhotoIndex - 1, 'prev'); setTimeout(() => isAnimating = false, 260); }, 200);
+                            return;
+                        } else if (panX < 0 && currentPhotoIndex < allPhotos.length - 1) {
+                            isAnimating = true; lightboxImg.style.transition = 'transform 0.2s cubic-bezier(0.25, 1, 0.5, 1)';
+                            lightboxImg.style.transform = `translate(${-window.innerWidth}px, 0px) scale(1)`;
+                            setTimeout(() => { goToPhoto(currentPhotoIndex + 1, 'next'); setTimeout(() => isAnimating = false, 260); }, 200);
+                            return;
+                        }
+                    }
+                    currentScale = 1; panX = 0; panY = 0;
+                    lightboxImg.style.transition = 'transform 0.25s cubic-bezier(0.25, 1, 0.5, 1)';
+                    lightboxImg.style.transform = `translate(0px, 0px) scale(1)`;
+                }
+            }
+        };
+
+        lightboxImg.addEventListener('pointerup', handlePointerUp);
+        lightboxImg.addEventListener('pointercancel', handlePointerUp);
+
+        document.addEventListener('keydown', (e) => {
+            if (!lightbox.classList.contains('hidden')) {
+                if (e.key === 'Escape') closeLightbox();
+                if (e.key === 'ArrowLeft') showPrevPhoto();
+                if (e.key === 'ArrowRight') showNextPhoto();
+            }
+        });
+    </script>
+</body>
+</html>

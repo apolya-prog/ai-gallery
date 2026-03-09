@@ -1,0 +1,56 @@
+{
+  "name": "我的智能相册",
+  "short_name": "AI 相册",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "https://api.iconify.design/ph/image-fill.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "https://api.iconify.design/ph/image-fill.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}
+
+#### 第 3 步：创建离线服务文件 (`sw.js`)
+在仓库根目录新建一个名为 `sw.js` 的文件，复制粘贴以下内容。这是 PWA 的“心脏”，负责缓存你的 HTML，让它在没网的时候也能瞬间秒开：
+```javascript
+const CACHE_NAME = 'photo-gallery-cache-v1';
+const urlsToCache = [
+  './',
+  './index.html',
+  './manifest.json'
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(urlsToCache))
+  );
+});
+
+self.addEventListener('fetch', event => {
+  event.respondWith(
+    caches.match(event.request)
+      .then(response => response || fetch(event.request))
+  );
+});
+
+#### 第 4 步：一键发布！
+1. 在仓库页面，点击上方的 **Settings**（设置）选项卡。
+2. 在左侧菜单点击 **Pages**。
+3. 在 `Source` 下的下拉菜单中选择 `main` 分支，点击 `Save`。
+4. 等待大概 1 分钟，刷新页面，顶部会显示你的专属链接：`https://你的名字.github.io/my-ai-gallery/`。
+
+### 🎉 见证奇迹的时刻
+用 Chrome 浏览器打开你刚生成的链接：
+1. 网页完全加载后，注意看右上角的“上传”旁边！会神奇地多出一个**“下载安装 App”**的按钮。
+2. 点击它，Chrome 就会把它作为一个独立的软件安装到你的电脑上。
+3. 它会出现在你的桌面、开始菜单里。双击打开，它没有浏览器地址栏，完全就是一个原生级别的相册软件！
